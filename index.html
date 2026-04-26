@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>מערכת חילוץ נתונים פיננסיים</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Assistant', sans-serif;
+            margin: 0;
+            overflow-x: hidden;
+        }
+        
+        /* Animated Gradient Background */
+        .bg-animated {
+            background: linear-gradient(-45deg, #0f172a, #1e1b4b, #0f3460, #020617);
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+            min-height: 100vh;
+        }
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        /* Glassmorphism Classes */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+
+        .glass-input {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: #fff;
+            transition: all 0.3s ease;
+        }
+        .glass-input:focus {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: #06b6d4;
+            box-shadow: 0 0 15px rgba(6, 182, 212, 0.3);
+            outline: none;
+        }
+        
+        /* Date picker icon invert for dark mode */
+        ::-webkit-calendar-picker-indicator {
+            filter: invert(1);
+            cursor: pointer;
+        }
+
+        /* Mesmerizing Loader */
+        .loader-ring {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            border: 4px solid transparent;
+            border-top-color: #06b6d4;
+            border-right-color: #3b82f6;
+            animation: spin 1.2s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Glow effect for main button */
+        .btn-glow {
+            box-shadow: 0 0 20px rgba(6, 182, 212, 0.5);
+            transition: all 0.3s ease;
+        }
+        .btn-glow:hover {
+            box-shadow: 0 0 40px rgba(6, 182, 212, 0.8);
+            transform: translateY(-2px);
+        }
+
+        /* Table Styling */
+        .glass-table th, .glass-table td {
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            padding: 12px;
+            text-align: right;
+        }
+        .glass-table th {
+            background: rgba(255,255,255,0.05);
+            color: #06b6d4;
+        }
+    </style>
+</head>
+<body class="bg-animated text-white flex items-center justify-center py-12 px-4 relative">
+
+    <div id="loaderOverlay" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-900/80 backdrop-blur-md hidden transition-opacity">
+        <div class="loader-ring mb-6"></div>
+        <h2 class="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-cyan-400 to-blue-500 animate-pulse">מושך נתוני שוק...</h2>
+    </div>
+
+    <main class="glass-panel rounded-3xl w-full max-w-4xl p-8 md:p-12 relative overflow-hidden">
+        <div class="absolute top-[-20%] right-[-10%] w-96 h-96 bg-cyan-600/30 rounded-full blur-[100px] pointer-events-none"></div>
+        <div class="absolute bottom-[-20%] left-[-10%] w-96 h-96 bg-blue-600/30 rounded-full blur-[100px] pointer-events-none"></div>
+
+        <header class="mb-10 text-center relative z-10">
+            <h1 class="text-4xl md:text-5xl font-extrabold mb-4 bg-clip-text text-transparent bg-gradient-to-r from-cyan-300 to-blue-500">
+                DataHub Pro
+            </h1>
+            <p class="text-lg text-slate-300 font-light leading-relaxed max-w-2xl mx-auto">
+                ברוכים הבאים למערכת חילוץ הנתונים. כאן תוכלו לשלוף שערי סגירה למספר מניות במקביל, להשוות ביניהן בסדרות-זמן, ולייצא בקליק.
+            </p>
+        </header>
+
+        <div id="errorAlert" class="hidden mb-8 p-4 rounded-xl bg-rose-500/20 border border-rose-500/50 text-rose-200 text-center relative z-10 transition-all">
+            <span id="errorMessage" class="font-medium"></span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-10 relative z-10">
+            <div class="md:col-span-2">
+                <label for="tickers" class="block text-sm font-medium text-slate-300 mb-2">סימולי מניות</label>
+                <input type="text" id="tickers" placeholder="לדוגמה: AAPL, MSFT, GOOGL" class="glass-input w-full rounded-xl p-4 text-lg" autocomplete="off">
+                <p class="mt-2 text-xs text-cyan-400/80">הזן סימולי מניות, מופרדים בפסיק</p>
+            </div>
+
+            <div>
+                <label for="startDate" class="block text-sm font-medium text-slate-300 mb-2">תאריך התחלה</label>
+                <input type="date" id="startDate" class="glass-input w-full rounded-xl p-4 text-lg">
+            </div>
+
+            <div>
+                <label for="endDate" class="block text-sm font-medium text-slate-300 mb-2">תאריך סיום</label>
+                <input type="date" id="endDate" class="glass-input w-full rounded-xl p-4 text-lg">
+            </div>
+
+            <div class="md:col-span-2">
+                <label for="frequency" class="block text-sm font-medium text-slate-300 mb-2">תדירות דגימה</label>
+                <select id="frequency" class="glass-input w-full rounded-xl p-4 text-lg appearance-none">
+                    <option value="daily" class="bg-slate-800 text-white">יומי (Daily)</option>
+                    <option value="weekly" class="bg-slate-800 text-white">שבועי (Weekly)</option>
+                    <option value="monthly" class="bg-slate-800 text-white">חודשי (Monthly)</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="text-center relative z-10 mb-12">
+            <button id="btnFetchData" class="btn-glow bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-bold text-xl py-4 px-12 rounded-full w-full md:w-auto hover:scale-105 active:scale-95 transition-transform">
+                טען נתונים
+            </button>
+        </div>
+
+        <div id="resultsSection" class="hidden relative z-10 animate-fade-in">
+            <h3 class="text-2xl font-semibold mb-4 text-cyan-300">תצוגה מקדימה (6 שורות ראשונות)</h3>
+            
+            <div class="overflow-x-auto rounded-xl border border-white/10 mb-8 glass-panel">
+                <table id="previewTable" class="w-full glass-table text-sm md:text-base whitespace-nowrap">
+                    </table>
+            </div>
+
+            <div id="exportDiv" class="flex flex-col md:flex-row gap-4 justify-center items-center">
+                <button id="btnExportCsv" class="w-full md:w-auto px-8 py-3 rounded-xl bg-slate-700/50 hover:bg-slate-700 border border-white/10 hover:border-cyan-400 transition-all font-medium flex items-center justify-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                    הורד כ-CSV
+                </button>
+                <button id="btnExportSheet" class="w-full md:w-auto px-8 py-3 rounded-xl bg-emerald-600/80 hover:bg-emerald-500 border border-emerald-400/30 hover:border-emerald-300 transition-all font-medium flex items-center justify-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                    ייצא ל-Google Sheets
+                </button>
+            </div>
+
+            <div id="successCard" class="hidden mt-6 p-6 rounded-xl bg-emerald-900/40 border border-emerald-500/50 text-center transition-all">
+                <div class="text-emerald-400 mb-3">
+                    <svg class="w-12 h-12 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                </div>
+                <h4 class="text-xl font-bold text-emerald-300 mb-2">הייצוא הושלם בהצלחה!</h4>
+                <a id="sheetLink" href="#" target="_blank" class="inline-block mt-2 text-white bg-emerald-600 hover:bg-emerald-500 px-6 py-2 rounded-lg font-medium transition-colors shadow-lg">
+                    פתח את הגיליון
+                </a>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const API_URL = 'https://script.google.com/macros/s/AKfycbwI_OqamGbX3WfKBYlWMXhnZ3MZPZK0oySekIPQz1l1qGm4ozGzCDFH3HfPCzibPgs/exec';
+        let globalCsvData = null;
+
+        // UI Elements
+        const elTickers = document.getElementById('tickers');
+        const elStartDate = document.getElementById('startDate');
+        const elEndDate = document.getElementById('endDate');
+        const elFrequency = document.getElementById('frequency');
+        
+        const btnFetch = document.getElementById('btnFetchData');
+        const btnExportCsv = document.getElementById('btnExportCsv');
+        const btnExportSheet = document.getElementById('btnExportSheet');
+        
+        const loaderOverlay = document.getElementById('loaderOverlay');
+        const errorAlert = document.getElementById('errorAlert');
+        const errorMessage = document.getElementById('errorMessage');
+        const resultsSection = document.getElementById('resultsSection');
+        const previewTable = document.getElementById('previewTable');
+        const successCard = document.getElementById('successCard');
+        const sheetLink = document.getElementById('sheetLink');
+
+        // Defaults dates (e.g. last 30 days)
+        window.addEventListener('DOMContentLoaded', () => {
+            const today = new Date();
+            const lastMonth = new Date();
+            lastMonth.setMonth(today.getMonth() - 1);
+            
+            elEndDate.value = today.toISOString().split('T')[0];
+            elStartDate.value = lastMonth.toISOString().split('T')[0];
+        });
+
+        function showError(msg) {
+            errorMessage.textContent = msg;
+            errorAlert.classList.remove('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function hideError() {
+            errorAlert.classList.add('hidden');
+        }
+
+        function showLoader() {
+            loaderOverlay.classList.remove('hidden');
+        }
+
+        function hideLoader() {
+            loaderOverlay.classList.add('hidden');
+        }
+
+        function validateInputs() {
+            if (!elTickers.value.trim()) {
+                showError("אופס! נראה ששכחת להזין סימולי מניות.");
+                return false;
+            }
+            if (!elStartDate.value || !elEndDate.value) {
+                showError("נא לבחור תאריך התחלה ותאריך סיום.");
+                return false;
+            }
+            if (new Date(elStartDate.value) > new Date(elEndDate.value)) {
+                showError("אופס! נראה שתאריך ההתחלה מאוחר מתאריך הסיום...");
+                return false;
+            }
+            hideError();
+            return true;
+        }
+
+        function renderPreviewTable(csvString) {
+            const rows = csvString.trim().split('\n');
+            let tableHtml = '';
+            
+            // Limit to max 6 rows for preview
+            const previewRows = rows.slice(0, 6);
+            
+            previewRows.forEach((row, index) => {
+                const cols = row.split(',');
+                tableHtml += '<tr>';
+                cols.forEach(col => {
+                    const cleanCol = col.replace(/"/g, '').trim();
+                    if (index === 0) {
+                        tableHtml += `<th>${cleanCol}</th>`;
+                    } else {
+                        tableHtml += `<td>${cleanCol}</td>`;
+                    }
+                });
+                tableHtml += '</tr>';
+            });
+
+            previewTable.innerHTML = tableHtml;
+        }
+
+        // --- STEP 1: FETCH DATA FOR PREVIEW / CSV ---
+        btnFetch.addEventListener('click', async () => {
+            if (!validateInputs()) return;
+
+            // MANDATORY EXACT CODE FOR PAYLOAD
+            const payload = {
+                tickers: document.getElementById('tickers').value,
+                startDate: document.getElementById('startDate').value,
+                endDate: document.getElementById('endDate').value,
+                frequency: document.getElementById('frequency').value,
+                action: 'csv'
+            };
+
+            showLoader();
+            resultsSection.classList.add('hidden');
+            successCard.classList.add('hidden');
+
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'text/plain;charset=utf-8'
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) throw new Error(`HTTP Error: ${response.status}`);
+                
+                const data = await response.json();
+                
+                if (data.status === 'error') {
+                    throw new Error(data.message || "שגיאה לא ידועה בשרת");
+                }
+
+                globalCsvData = data.csvData;
+                renderPreviewTable(globalCsvData);
+                resultsSection.classList.remove('hidden');
+
+            } catch (err) {
+                showError("שגיאה במשיכת הנתונים: " + err.message);
+            } finally {
+                hideLoader();
+            }
+        });
+
+        // --- STEP 2A: EXPORT CLIENT-SIDE CSV ---
+        btnExportCsv.addEventListener('click', () => {
+            if (!globalCsvData) return;
+            
+            // Add BOM for correct Hebrew rendering in Excel
+            const blob = new Blob(["\uFEFF" + globalCsvData], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            
+            const link = document.createElement("a");
+            link.setAttribute("href", url);
+            link.setAttribute("download", `market_data_${new Date().toISOString().split('T')[0]}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        });
+
+        // --- STEP 2B: EXPORT TO GOOGLE SHEETS ---
+        btnExportSheet.addEventListener('click', async () => {
+            if (!validateInputs()) return;
+
+            const payload = {
+                tickers: document.getElementById('tickers').value,
+                startDate: document.getElementById('startDate').value,
+                endDate: document.getElementById('endDate').value,
+                frequency: document.getElementById('frequency').value,
+                action: 'sheet'
+            };
+
+            showLoader();
+            successCard.classList.add('hidden');
+
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'text/plain;charset=utf-8'
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) throw new Error(`HTTP Error: ${response.status}`);
+                
+                const data = await response.json();
+                
+                if (data.status === 'error') {
+                    throw new Error(data.message || "שגיאה ביצירת הגיליון");
+                }
+
+                sheetLink.href = data.sheetUrl;
+                successCard.classList.remove('hidden');
+
+            } catch (err) {
+                showError("שגיאה ביצירת הגיליון: " + err.message);
+            } finally {
+                hideLoader();
+            }
+        });
+    </script>
+</body>
+</html>
